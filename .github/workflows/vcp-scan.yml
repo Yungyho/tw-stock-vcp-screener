@@ -23,7 +23,7 @@ on:
     types: [vcp-scan]
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: vcp-scan
@@ -149,6 +149,20 @@ jobs:
           if-no-files-found: ignore
 
       # 掃描掛掉時主動通知，否則你會不知道今天沒跑
+      - name: 保存掃描結果並維持 repo 活躍
+        if: success()
+        run: |
+          mkdir -p history
+          STAMP=$(date +%Y-%m-%d)
+          cp -r logs/* "history/${STAMP}/" 2>/dev/null || {
+            mkdir -p "history/${STAMP}"
+            cp -r logs/* "history/${STAMP}/" 2>/dev/null || true
+          }
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add history/
+          git diff --staged --quiet || git commit -m "scan: ${STAMP}"
+          git push
       - name: 失敗通知
         if: failure()
         run: |
